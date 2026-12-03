@@ -114,7 +114,7 @@ export function createPlantDetail({ onWater, onFollow, onPost, onClose, containe
     title.textContent = plant.title;
     const stage = plant.dormant ? 'dormant' : plant.stage;
     stageImg.src = `/ui/stages/${stage}.svg`;
-    stageTitle.textContent = plant.dormant ? 'Dormant' : STAGE_TITLE[plant.stage] ?? plant.stage;
+    stageTitle.textContent = plant.stageLabel ?? (plant.dormant ? 'Dormant' : STAGE_TITLE[plant.stage] ?? plant.stage);
     const on = plant.plantedOn ?? [plant.island];
     stageMeta.textContent = plant.dormant
       ? 'One like or comment revives it'

@@ -41,9 +41,10 @@ export function createViewIdeaPill({ onOpen } = {}) {
   return {
     element,
     /** Show for a plant. dormant switches the copy to the revive hint. */
-    set({ stage = 'young', island = 0, title: text, dormant = false }) {
+    set({ stage = 'young', stageLabel, island = 0, title: text, dormant = false }) {
       const short = islandUi(island).short ?? islandUi(island).name;
-      eyebrow.textContent = `${dormant ? 'Dormant' : STAGE_LABEL[stage] ?? stage} · ${short}`;
+      const label = stageLabel ?? (dormant ? 'Dormant' : STAGE_LABEL[stage] ?? stage);
+      eyebrow.textContent = `${label} · ${short}`;
       title.textContent = text;
       action.textContent = dormant ? 'One like or comment revives it' : 'View idea';
       element.classList.toggle('is-dormant', dormant);

@@ -386,7 +386,8 @@ export function createTreeLifecycle(scene, source, treeScale=.88, model=null) {
         : THREE.MathUtils.clamp((now - specimen.previewStarted) / specimen.previewDuration, 0, 1);
       const dormant = specimen.dormant || stage === 'dormant';
       // The server's inactivity curve drives foliage only. Plant height and collision stay fixed.
-      const amount = specimen.dormancyAmount ?? (dormant ? progress : 0);
+      const amount = specimen.dormancyAmount ?? (dormant ? (specimen.specimen || specimen.previewLabel
+        ? progress : THREE.MathUtils.clamp((1 - (specimen.displayScale ?? 1)) / .72, 0, 1)) : 0);
       sprout.visible = stage === 'sprout';
       trees.visible = !sprout.visible;
       sapling.visible = stage === 'sapling';

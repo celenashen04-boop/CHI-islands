@@ -43,7 +43,8 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   }
   let last=0, flight=null, throwing=false, pull=null;
   let plantHits=[], cursor=null;
-  const treeTagsEnabled=Boolean(islandRenderer?.nativePlants);
+  const treeTagsEnabled=Boolean(islandRenderer?.treePreview||islandRenderer?.nativePlants);
+  const tagClass=islandRenderer?.treePreview?'workbench-tree':'tree';
   const treeTags=[], tagOcclusions=new Map(), cardOcclusions=new Map();
   const tagCardWidth=205, tagCardHeight=74;
   const tagFadeStart=3.43, tagRange=3.5;
@@ -54,17 +55,17 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     const tagStage=document.createElement('strong');
     const tagOrigin=document.createElement('span');
     const originLabel=document.createElement('span');
-    originLabel.className='tree-origin-label';
+    originLabel.className=tagClass+'-origin-label';
     const originField=document.createElement('div');
-    originField.className='tree-origin-field';
+    originField.className=tagClass+'-origin-field';
     originField.append(originLabel,tagOrigin);
-    treeTag.className='tree-tag ui-prompt';
+    treeTag.className=tagClass+'-tag ui-prompt';
     treeTag.setAttribute('aria-label','Tree tag');
     treeTag.style.width=tagCardWidth+'px';
     treeTag.style.height=tagCardHeight+'px';
     treeTag.hidden=true;
     tagStage.className='ui-prompt__eyebrow';
-    tagOrigin.className='tree-origin';
+    tagOrigin.className=tagClass+'-origin';
     treeTag.append(tagStage,originField);
     canvas.parentElement.append(treeTag);
     return {treeTag,tagStage,tagOrigin,originLabel};
@@ -438,7 +439,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
           displayGates.push(local?.gate??makeGate(path,index));
         }
         if (!permanent && (end.island!==currentIsland || (open && plants.find(plant=>plant.id===span.seed)?.growth!==4))) {
-          bridgeTrees.set(end.island+':'+span.seed,{...end.tree,id:span.seed,growth:span.growth,remote:end.island!==currentIsland});
+          bridgeTrees.set(end.island+':'+span.seed,{...end.tree,id:span.seed,island:end.island,growth:span.growth,remote:end.island!==currentIsland});
         }
         traceOakConnection(path,index,permanent?4:span.growth,open,drawBough);
       }
@@ -786,9 +787,10 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   }
 
   function hitsPlantedTree(px,pz,step,fromX=x,fromZ=z){
+    if(islandRenderer?.blocksSceneryMovement?.(currentIsland,fromX,fromZ,px,pz,step,radius,bodyHeight))return true;
     return visiblePlants.some(plant=>{
       if(plant.remote)return false;
-      if(islandRenderer?.nativePlants){
+      if(treeTagsEnabled){
         return plant.growth>0 && Math.hypot(px-plant.x,pz-plant.z)<1.5 &&
           Boolean(islandRenderer.blocksPlantedMovement(currentIsland,plant,fromX,fromZ,px,pz,step,radius,bodyHeight));
       }
@@ -1054,12 +1056,12 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     ctx.setTransform(ratio,0,0,ratio,0,0);
     if(islandRenderer){
       ctx.clearRect(0,0,width,height);
-      const garden=visiblePlants.map(plant=>({id:plant.id,island:plant.island??currentIsland,originalIsland:plant.originalIsland,emblemYaw:plant.emblemYaw,
+      const garden=visiblePlants.map(plant=>({id:plant.id,island:plant.island??currentIsland,remote:plant.remote,originalIsland:plant.originalIsland,emblemYaw:plant.emblemYaw,
         previewOriginIsland:plant.previewOriginIsland,
         x:plant.x,y:plant.y??0,z:plant.z,
         dormant:plant.dormant,displayScale:plant.displayScale,
         growth:plant.growth,width:plantSize(plant)*(plant.displayScale??1),height:plantHeight(plant),seedY:seedHeight(plant,now),
-        specimen:plant.specimen,previewStage:plant.previewStage,previewStarted:plant.previewStarted,previewDuration:plant.previewDuration}));
+        specimen:plant.specimen,previewStage:plant.previewStage,previewLabel:plant.previewLabel,previewStarted:plant.previewStarted,previewDuration:plant.previewDuration}));
       islandRenderer.player(canvas,{x,eye,z,yaw,pitch,island:currentIsland,width,height,focal:focalLength(width,height)},artwork,garden,plantPaint);
     }else sky();
     const cs=Math.cos(yaw),sn=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
@@ -1173,7 +1175,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   }
 
   function visibleTagAnchor(plant,view,screen,now){
-    const form=islandRenderer.plantedStage(currentIsland,plant.id);
+    const form=plant.previewStage ?? islandRenderer.plantedStage?.(currentIsland,plant.id);
     const anchorHeight=plant.growth===0 ? seedHeight(plant,now)
       : plant.previewStage==='sprout'||plant.growth===1 ? .28
       : form==='sapling' ? .74 : 1.19;
@@ -1196,7 +1198,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
   function drawTreeTags(view,screen,now,ideaBounds){
     const tags=[];
     if(!throwing && !flight && isFeedbackVisible()){
-      const plantsInView=visiblePlants.filter(plant=>!plant.remote);
+      const plantsInView=[...visiblePlants.filter(plant=>!plant.remote),...(islandRenderer.sceneryPlants?.()??[])];
       for(const plant of plantsInView){
         const anchor=visibleTagAnchor(plant,view,screen,now);
         if(anchor)tags.push(anchor);
@@ -1272,8 +1274,9 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
     const edge=toRight?left:placement.right;
     const joinY=clamp(py,top+12*scale,placement.bottom-12*scale);
     const opacity=1-fade*fade*(3-2*fade);
-    const stage=plant.previewLabel ?? (plant.dormant
-      ? 'Dormant · '+plantStage(plant.growth) : plantStage(plant.growth));
+    const stageName=plant.previewStage==='sapling' ? 'Sapling'
+      : plant.previewStage==='young' ? 'Young tree' : plantStage(plant.growth);
+    const stage=plant.previewLabel ?? (plant.dormant ? 'Dormant · '+stageName : stageName);
     treeTag.dataset.originSource=plant.originalIsland!=null||plant.originIslands?.length
       ?'recorded':plant.previewOriginIsland!=null?'preview':'unknown';
     if(tagStage.textContent!==stage)tagStage.textContent=stage;

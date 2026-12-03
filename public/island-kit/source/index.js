@@ -128,11 +128,11 @@ export function createIsland(id,{position=[0,0,0],rotationY=0,scale=1}={}){
     return {height:point.y,normal:[n.x,n.y,n.z],slopeDegrees:Math.acos(Math.min(1,n.y))*180/Math.PI,
       surfaceType:hit.object.userData.navSurface||'terrain',mesh:hit.object};
   }
-  let sceneryTreesSolid=true;
+  let treePreview=false;
   function blockedReason(x,z,radius=.22){
     if(!containsPoint(outline,x,z,radius))return 'island_boundary';
     for(const o of obstacles){
-      if(!sceneryTreesSolid&&o.kind==='tree')continue;
+      if(treePreview&&o.kind==='tree')continue;
       if(o.type==='circle'&&Math.hypot(x-o.x,z-o.z)<o.r+radius)return o.kind;
       if(o.type==='greenhouse_walls'){
         const dx=Math.abs(x-o.x),dz=Math.abs(z-o.z);
@@ -172,7 +172,7 @@ export function createIsland(id,{position=[0,0,0],rotationY=0,scale=1}={}){
       bridgeLandings:bridgeLandings(),notes:['The water mask marks a wading area, not an obstacle. Use query() for exact water depth and ground height.','Island boundaries and solid obstacles block movement. Small plants and decorative details are nonblocking.','The GLB is a visual snapshot; run the source update() method for animation.']};
   }
   return {id,name:ISLANDS[id].name,group,walkables,obstacles,boundary,query,blockedReason,toWorld,fromWorld,bridgeLandings,navigationManifest,
-    setSceneryTreesSolid(enabled){sceneryTreesSolid=enabled;},
+    setTreePreview(enabled){treePreview=enabled;},
     floorHeight(x,z,ceiling){
       if(!containsPoint(outline,x,z,0))return -Infinity;
       return localHit(x,z,ceiling)?.height??-Infinity;

@@ -26,7 +26,6 @@ export function islandModel(id) {
     rotationY: rotation,
     scale: islandScale,
   });
-  model.setSceneryTreesSolid(false);
   const localToIsland = (x, z) => [
     (x * cos + z * sin) * islandScale,
     (-x * sin + z * cos) * islandScale,

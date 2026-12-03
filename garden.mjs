@@ -9,7 +9,7 @@ function growthStage({likes,commentCount,participantCount,replyParticipantCount,
   return likes>=1 && otherParticipated ? 1 : 0;
 }
 
-export function createGarden(db) {
+export function createGarden(db, { workbenchPlayer = null, workbenchLocked = () => false } = {}) {
   if (!db.prepare('PRAGMA table_info(plants)').all().some(column => column.name === 'question')) {
     db.exec("ALTER TABLE plants ADD COLUMN question TEXT NOT NULL DEFAULT ''");
   }
@@ -53,7 +53,7 @@ export function createGarden(db) {
     db.exec('ALTER TABLE resident_profiles ADD COLUMN share_linkedin INTEGER NOT NULL DEFAULT 0');
   }
   // V1 bridge history stays available in existing databases during rollout.
-  const access = createIslandAccess(db);
+  const access = createIslandAccess(db,{workbenchPlayer,workbenchLocked});
   const notifications = createNotifications(db);
   const transaction = (work) => {
     db.exec('BEGIN IMMEDIATE');
@@ -197,8 +197,8 @@ export function createGarden(db) {
     const available=new Set([island,...outward.filter(card=>card.active).map(card=>card.island)]);
     const worldBridges=islands.flatMap(({id})=>access.bridges(player,island,id,now)
       .filter(bridge=>bridge.destination>id)
-      .map(bridge=>({...bridge,canCross:bridge.ends.every(end=>available.has(end.island)||end.island===position.island)})));
-    const accessible=new Set([island,position.island]);
+      .map(bridge=>({...bridge,canCross:player===workbenchPlayer ? !workbenchLocked() : bridge.ends.every(end=>available.has(end.island)||end.island===position.island)})));
+    const accessible=new Set(player===workbenchPlayer ? islands.map(({id})=>id) : [island,position.island]);
     const islandSummary=islands.map(entry=>{
       const local=allLocations.filter(item=>item.island===entry.id).map(item=>bySeed.get(item.seed)).filter(Boolean);
       const mature=local.filter(item=>item.growth===4&&!item.dormant).length;
@@ -208,6 +208,7 @@ export function createGarden(db) {
     const readableSeeds=new Set(visiblePlants.map(item=>item.seed));
     return {
       home:island, position, islands:islandSummary, bridges, worldBridges, access:outward, serverTime:now,
+      ...(player===workbenchPlayer ? {workbench:{locked:workbenchLocked()}} : {}),
       catalog:[...bySeed.values()].filter(card=>card.originalIsland!==island&&islands.some(entry=>entry.id===card.originalIsland))
         .map(({id,title,idea,question,originalIsland,growth,plantedOn})=>({
           id,title,idea,question,originalIsland,growth,plantedHere:plantedOn.includes(island)
@@ -230,8 +231,12 @@ export function createGarden(db) {
       updates:updates.all(player,player).filter(item=>readableSeeds.has(item.seed))
     };
   }
-  function plant(player, {x,z,title,idea,question,pdf,adopt,emblemYaw=null}) {
+  function plantingIsland(player) {
     const island=home(player).island;
+    return player===workbenchPlayer ? access.location(player,island).island : island;
+  }
+  function plant(player, {x,z,title,idea,question,pdf,adopt,emblemYaw=null}) {
+    const island=plantingIsland(player);
     return transaction(()=>{
       if(access.location(player,island).island!==island)return {status:403,error:'Return to your home island to plant.'};
       const source=adopt?seed.get(adopt):null;
@@ -294,7 +299,7 @@ export function createGarden(db) {
       discussion:discussions.all().filter(item=>item.seed===id)};
   }
   return {
-    exportPlant,
+    exportPlant, plantingIsland, jumpWorkbench:access.jumpWorkbench,
     runMaintenance(now){return transaction(()=>notifications.process(now));},
     seeDiscussion(player,id,through){
       if (!canRead(player,id) || !isFollowing.get(id,player)) return false;

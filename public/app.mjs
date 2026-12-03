@@ -1,7 +1,9 @@
 import { installGameDesign } from './design-assets.mjs';
 import { createScene } from './scene.mjs';
 import { createWorld } from './world.mjs';
-import { islands } from './islands.mjs';
+import { islands, islandScale } from './islands.mjs';
+import { islandModel } from './island-kit/navigation.mjs';
+import { examplePlantId, isExamplePlant } from './island-kit/specimen-points.mjs';
 import { createIslandRenderer } from './island-kit/render.mjs';
 import { createTopRight, MENU_ITEMS } from './ui/hud.mjs';
 import { el, islandBadgeSrc, islandClass } from './ui/islands-ui.mjs';
@@ -30,7 +32,12 @@ const worldView = byId('world-view');
 const playerView = map.closest('main');
 const islandChip = byId('browse-plants');
 const artwork = new Map();
-const islandRenderer = createIslandRenderer({nativePlants: true});
+const workbenchMode = location.pathname === '/workbench';
+const islandRenderer = createIslandRenderer({treePreview: workbenchMode, nativePlants: !workbenchMode});
+let workbench;
+function apiPath(path) {
+  return workbenchMode ? path + (path.includes('?') ? '&' : '?') + 'workbench=1' : path;
+}
 const world = createWorld(byId('world-map'), artwork, byId('home-island'), closeWorld, islandRenderer);
 const toasts = toastRegion();
 const stageNames = ['seed', 'sprout', 'young', 'tree', 'mature'];
@@ -48,7 +55,7 @@ let live = false;
 let crossing = false;
 let changingPlant = false;
 let plantWaitingForLandscape = false;
-let messageTimer, promptTimer, focusedPlant, sceneTargets;
+let messageTimer, promptTimer, focusedPlant, focusedPreviewLabel, sceneTargets;
 const sceneFeedback = el('div', { class: 'game-scene-feedback' });
 const prompt = el('div', { class: 'game-scene-prompt' });
 const ideaPill = createViewIdeaPill({ onOpen: () => focusedPlant && showIdea(focusedPlant.id, currentIsland) });
@@ -75,9 +82,13 @@ function updateSceneFeedback(frame) {
   let ideaBounds = null;
   const plant = plants.find(plant => plant.id === frame.plant?.id);
   if (plant && !activePanel && !playerView.inert) {
-    if (focusedPlant !== plant || ideaPill.element.hidden) {
+    const stageLabel = (isExamplePlant(plant.id) ? workbench?.specimen?.previewLabel : undefined)
+      ?? residentTreeLabel(plant);
+    if (focusedPlant !== plant || focusedPreviewLabel !== stageLabel || ideaPill.element.hidden) {
       focusedPlant = plant;
-      ideaPill.set({ stage: stageNames[plant.growth], island: plant.originalIsland, title: plant.title, dormant: plant.dormant });
+      focusedPreviewLabel = stageLabel;
+      ideaPill.set({ stage: stageNames[plant.growth], stageLabel,
+        island: plant.originalIsland, title: plant.title, dormant: plant.dormant });
     }
     const pillWidth = ideaPill.element.offsetWidth;
     const pillHeight = ideaPill.element.offsetHeight;
@@ -131,12 +142,12 @@ const scene = createScene(map, {
     const {element}=createLockedPrompt({ island: destination, onUnlock: openCatalog });
     element.dataset.bridgeDestination=destination;
     element.dataset.bridgeIsland=currentIsland;
-    if (!prompt.firstElementChild?.dataset.requiresChoice) showScenePrompt(element);
+    showScenePrompt(element);
   },
   onEdge() { showScenePrompt(createEdgePrompt('Use a bridge to leave the island.').element); },
   onThrowRequest() {
     if (!live) { announce('Connecting to the garden…'); return false; }
-    if (currentIsland !== state.home) { announce('Return home to plant a seed.'); return false; }
+    if (!workbenchMode && currentIsland !== state.home) { announce('Return home to plant a seed.'); return false; }
     return true;
   },
   onLanding(result, point) {
@@ -233,7 +244,7 @@ async function saveEmailPreferences(input) {
 async function loadEmailSettings() {
   if (account?.judge) { announce('Email preferences are available with a regular account.'); return; }
   try {
-    const response = await fetch('/api/email-settings', { cache: 'no-store' });
+    const response = await fetch(apiPath('/api/email-settings'), { cache: 'no-store' });
     if (!response.ok) throw new Error('Could not load your email preferences.');
     emailPreferences = await response.json();
     renderEmailState();
@@ -374,7 +385,7 @@ function setupHomePanels() {
       dismissPanel();
       playerView.inert = false;
       updateGarden();
-      if (currentIsland === state.home) {
+      if (workbenchMode || currentIsland === state.home) {
         map.focus();
         if (seedLauncher.getAttribute('aria-pressed') !== 'true') seedLauncher.click();
       } else announce('Seed selected. Return home to plant it.');
@@ -478,13 +489,14 @@ function plantDetail(plant) {
   const [water, nutrients, contributors] = growthGoals[Math.min(plant.growth, 2)];
   return {
     ...plantRow(plant),
+    stageLabel: residentTreeLabel(plant),
     author: plant.creator, idea: plant.idea, question: plant.question, plantedOn: plant.plantedOn,
     water: { count: plant.likes, goal: water },
     nutrients: { count: plant.commentCount, goal: nutrients },
     contributors: { count: plant.participantCount, goal: contributors },
     likes: plant.likes, following: Boolean(plant.following), watered: plant.watered, mine: plant.mine,
     canWater: live && !plant.mine && !plant.watered,
-    paperUrl: plant.hasArticle ? '/api/plants/' + plant.id + '/article' : null,
+    paperUrl: plant.hasArticle ? apiPath('/api/plants/' + plant.id + '/article') : null,
   };
 }
 
@@ -562,6 +574,36 @@ function reportAccess(access) {
   });
 }
 
+function residentTreeStage(plant) {
+  if (workbenchMode && plant.growth === 2) return plant.commentCount === 2 ? 'sapling' : 'young';
+}
+
+function residentTreeLabel(plant) {
+  const stage = residentTreeStage(plant);
+  if (!stage) return;
+  const label = stage === 'sapling' ? 'sapling' : 'young tree';
+  return plant.dormant ? 'Dormant ' + label : label[0].toUpperCase() + label.slice(1);
+}
+
+function scenePlants(records = plants) {
+  const specimen = workbench?.specimen;
+  return records.map(plant => {
+    if (specimen && isExamplePlant(plant.id)) {
+      return {...plant, growth: specimen.growth, dormant: specimen.dormant, displayScale: specimen.displayScale,
+        previewStage: specimen.previewStage, previewLabel: specimen.previewLabel,
+        previewStarted: specimen.previewStarted, previewDuration: specimen.previewDuration};
+    }
+    const previewStage = residentTreeStage(plant);
+    return previewStage ? {...plant, previewStage} : plant;
+  });
+}
+
+function updatePreviewGarden() {
+  if (workbenchMode) {
+    islandRenderer?.setPreviewGarden(scenePlants(state?.plants ?? []), workbench?.specimen);
+  }
+}
+
 function updateGarden(carryPose = false) {
   plants = state.plants.filter(plant => plant.island === currentIsland);
   const bridgePrompt=prompt.firstElementChild?.dataset;
@@ -571,14 +613,16 @@ function updateGarden(carryPose = false) {
     clearTimeout(promptTimer);
     prompt.replaceChildren();
   }
-  scene.update(plants, currentIsland, state.bridges, { carryPose, worldBridges: state.worldBridges });
+  scene.update(scenePlants(), currentIsland, state.bridges, { carryPose, worldBridges: workbenchMode ? state.worldBridges : undefined });
+  workbench?.setIsland(currentIsland, state.workbench.locked);
+  updatePreviewGarden();
   const visiting = currentIsland !== state.home;
   islandChip.hidden = false;
   islandChip.className = 'ui-island-chip ' + islandClass(currentIsland);
   byId('island-badge').src = islandBadgeSrc(currentIsland);
   byId('island-name').textContent = islandName(currentIsland);
   byId('island-context').textContent = visiting ? 'Visiting' : 'Home island';
-  seedLauncher.hidden = visiting;
+  seedLauncher.hidden = visiting && !workbenchMode;
   const launchLabel = selectedAdoption ? 'Plant adopted seed' : 'Plant a seed';
   seedLauncher.dataset.launchLabel = launchLabel;
   if (seedLauncher.getAttribute('aria-pressed') !== 'true') {
@@ -615,7 +659,7 @@ function renderPanels() {
     id: item.id, type: item.type === 'access-ending' ? 'access' : item.type,
     island: item.island ?? findPlant(item.plant)?.originalIsland,
     plant: item.title ?? 'Your plant', plantId: item.plant, at: item.created, unread: !item.read,
-    exportUrl: item.type === 'retention' ? '/api/plants/' + item.plant + '/export' : null,
+    exportUrl: item.type === 'retention' ? apiPath('/api/plants/' + item.plant + '/export') : null,
     quote: findPlant(item.plant)?.comments.find(comment => comment.id === item.comment)?.body.slice(0, 180),
     hoursLeft: item.type === 'access-ending'
       ? Math.max(0, Math.ceil(((state.access.find(entry => entry.island === item.island)?.expiry ?? Date.now()) - Date.now()) / 3_600_000))
@@ -647,7 +691,7 @@ function receiveGarden(next, { restorePosition = true, carryPose = false } = {})
   renderPanels();
   if (!worldView.hidden) world.update(state);
   if (expired) announce('Your access ended. Water or nourish a plant here to renew access to its origin island.');
-  if (firstArrival) {
+  if (firstArrival && !workbenchMode) {
     const panel = entryLink.searchParams.get('panel');
     const plantId = entryLink.searchParams.get('plant');
     if (panel) consumeEntry('panel');
@@ -685,14 +729,14 @@ async function post(url, body) {
     headers['Content-Type'] = 'application/json';
     body = JSON.stringify(body);
   }
-  const response = await fetch(url, { method: 'POST', headers, body });
+  const response = await fetch(apiPath(url), { method: 'POST', headers, body });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error);
   return result;
 }
 
 async function refreshGarden() {
-  const response=await fetch('/api/garden',{cache:'no-store'});
+  const response=await fetch(apiPath('/api/garden'),{cache:'no-store'});
   if(response.ok)receiveGarden(await response.json());
 }
 
@@ -708,7 +752,7 @@ function savePosition() {
 }
 
 function connectGarden() {
-  const stream = new EventSource('/api/events');
+  const stream = new EventSource(apiPath('/api/events'));
   stream.addEventListener('message', event => receiveGarden(JSON.parse(event.data)));
   stream.addEventListener('error', () => {
     live = false;
@@ -783,7 +827,7 @@ function enterGarden() {
   playerView.inert = false;
   accountDialog.close();
   if (!account.judge) {
-    fetch('/api/email-settings', { cache: 'no-store' }).then(async response => {
+    fetch(apiPath('/api/email-settings'), { cache: 'no-store' }).then(async response => {
       if (response.ok) { emailPreferences = await response.json(); renderEmailState(); }
     }).catch(() => {});
   } else renderEmailState();
@@ -962,4 +1006,62 @@ world.update({ islands, home: null, bridges: [] });
 accountDialog.showModal();
 onboarding.show('enter');
 updateOrientation();
-loadAccount();
+if (workbenchMode) startWorkbench().catch(error => announce(error.message));
+else loadAccount();
+
+async function startWorkbench() {
+  const { installWorkbench } = await import('/workbench.mjs');
+  await post('/api/workbench/enter',{});
+  const style = document.createElement('link');
+  style.rel = 'stylesheet';
+  style.href = '/workbench.css';
+  document.head.append(style);
+  account = {id:'Local admin'};
+  workbench = installWorkbench({
+    async jump(island) {
+      if (!live || crossing) return;
+      crossing = true;
+      try {
+        const result = await post('/api/workbench/jump',{island});
+        lastSaved = null;
+        selectedAdoption = null;
+        receiveGarden(result.garden, { restorePosition: false });
+        closeWorld();
+        scene.reset();
+        savePosition();
+      } finally {
+        crossing = false;
+      }
+    },
+    focusSpecimen(point) {
+      closeWorld();
+      const plant = scenePlants().find(plant => plant.id === examplePlantId(currentIsland));
+      const view = point.view;
+      if (!plant) {
+        scene.arrive(view);
+        return;
+      }
+      const x = plant.x * islandScale;
+      const z = plant.z * islandScale;
+      const ground = islandModel(currentIsland).queryIsland(x, z, 0).height;
+      const feature = [.1, .23, .82, .95, 1.08][plant.growth] ?? 1.08;
+      const pitch = Math.atan2(ground+feature-view.feet-1.05, Math.hypot(x-view.x, z-view.z));
+      scene.arrive({...view, pitch});
+    },
+    async setLocked(locked) {
+      const result = await post('/api/workbench/bridges',{locked});
+      receiveGarden(result.garden);
+    },
+    async resetProgress() {
+      if (changingPlant) throw new Error('A contribution is still saving. Try again in a moment.');
+      const { garden } = await post('/api/workbench/reset-examples', {});
+      receiveGarden(garden);
+    },
+    updateSpecimen: () => {
+      scene.updatePlants(scenePlants());
+      updatePreviewGarden();
+    },
+    metrics: () => islandRenderer?.metrics(),
+  });
+  enterGarden();
+}

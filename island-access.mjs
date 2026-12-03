@@ -4,7 +4,7 @@ const hour = 3_600_000;
 const durations = { plant: 48, like: 24, comment: 36 };
 const isIsland = id => islands.some(island=>island.id===id);
 
-export function createIslandAccess(db) {
+export function createIslandAccess(db, { workbenchPlayer, workbenchLocked } = {}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS island_access (
       player TEXT NOT NULL, island INTEGER NOT NULL, expiry INTEGER NOT NULL,
@@ -27,14 +27,19 @@ export function createIslandAccess(db) {
     island=excluded.island,x=excluded.x,z=excluded.z,yaw=excluded.yaw,pitch=excluded.pitch`);
   const location=(player,home)=>getLocation.get(player)??{island:home,x:null,z:null,yaw:null,pitch:null};
   const expiry=(player,island)=>getExpiry.get(player,island)?.expiry??0;
-  const allowed=(player,home,island,now=Date.now())=>island===home||expiry(player,island)>now;
+  const allowed=(player,home,island,now=Date.now())=>player===workbenchPlayer
+    ? !workbenchLocked() : island===home||expiry(player,island)>now;
   const save=(player,island,pose={})=>setLocation.run(player,island,pose.x??null,pose.z??null,pose.yaw??null,pose.pitch??null);
 
   return {
     location,
+    jumpWorkbench(player, island) {
+      if (player === workbenchPlayer && isIsland(island)) save(player,island);
+    },
     accessCards(player,home,now) {
       return islands.filter(({id})=>id!==home).map(({id})=>({
-        island:id, expiry:expiry(player,id), active:allowed(player,home,id,now)
+        island:id, expiry:player===workbenchPlayer && !workbenchLocked() ? now + 120*hour : expiry(player,id),
+        active:allowed(player,home,id,now)
       }));
     },
     bridges(player,home,from,now) {
@@ -52,7 +57,7 @@ export function createIslandAccess(db) {
       return {island:seed.island,expiry:updated,addedHours:(updated-current)/hour};
     },
     canVisit(player,home,island) {
-      return island===home||location(player,home).island===island;
+      return player===workbenchPlayer||island===home||location(player,home).island===island;
     },
     cross(player,home,destination) {
       const from=location(player,home).island;

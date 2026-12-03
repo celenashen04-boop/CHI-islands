@@ -35,7 +35,7 @@ Island GLB files can be attached to the kit for handoff. Optional 2D thumbnails 
 
 ## Island models
 
-Both views use the animated, procedural models from the [CHI 2027 island kit](https://github.com/RayZiruiLiu/chi-2027-code-native-islands/tree/3445ee91011e588c3980329eb25573a6505b84f6). Spiral Harbor is Health & Wellbeing, Verdant Springs is Sustainability, and Pinwheel Island is Games & Play. The models' navigation data sets walkable surfaces, planting ground, and bridge landings. The model renderer requires WebGL 2.
+Both views use the animated, procedural models from the [CHI 2027 island kit](https://github.com/RayZiruiLiu/chi-2027-code-native-islands/tree/3445ee91011e588c3980329eb25573a6505b84f6). The models' navigation data sets walkable surfaces, planting ground, and bridge landings. The model renderer requires WebGL 2.
 
 The production site and studio now build the islands from the same reviewed source under `public/island-kit/source/`. See the [integration notes and change history](docs/island-integration.md) for what was brought back from the Studio and where it connects to the game.
 
@@ -48,3 +48,15 @@ Open [Island Studio](https://ted-island.vercel.app/studios) to inspect one islan
 - [Growth and bridges](docs/growth-and-bridges.html) is an earlier study from before November 22. It shows the five acorn oak stages and tree-built bridges, both since replaced. Open the HTML in a browser.
 - [Seed concepts](docs/seed-concepts) contains the acorn oak, cherry blossom, and lantern tree reference sheets.
 - [Earlier prototype snapshot](docs/prototype-snapshot-2026-11-19.md) records the single-island version.
+
+## Resident Workbench
+
+This copy runs separately from the modeling workbench and production. To start it from this folder in PowerShell:
+
+```powershell
+$env:TED_MODELING_WORKBENCH = '1'
+$env:PORT = '4190'
+npm start
+```
+
+Open [the local workbench](http://127.0.0.1:4190/workbench). See the [Resident Workbench guide](docs/resident-workbench.md) for the preview controls, sample data, and Railway setup.

@@ -10,6 +10,7 @@ function dormancyAmount(plant) {
 
 export function createPlantedTrees(scene, models) {
   const sources = models.map(model => {
+    model.setTreePreview(true);
     const trees = [];
     model.group.traverse(node => {
       if (node.userData.lifecycleTree) trees.push(node);

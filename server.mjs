@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
 import { createEmailDelivery } from './email.mjs';
+import { workbenchPlayer, hasWorkbenchSession, enterWorkbench, hostedWorkbenchAccess } from './modeling-workbench.mjs';
+import { resetResidentExamples, seedResidentExamples } from './resident-fixtures.mjs';
 import { createAccounts } from './accounts.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -14,13 +16,18 @@ import { canPlantOnIsland, islandModel } from './public/island-kit/navigation.mj
 const startedDirectly = process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url;
 const vercelPreview = process.env.VERCEL === '1' || !startedDirectly;
 const railway = Boolean(process.env.RAILWAY_SERVICE_ID);
+const hostedWorkbench = !vercelPreview && railway && process.env.TED_HOSTED_WORKBENCH === '1';
+const localWorkbench = !vercelPreview && !railway && process.env.TED_MODELING_WORKBENCH === '1';
+const workbenchEnabled = localWorkbench || hostedWorkbench;
+const canOpenHostedWorkbench = hostedWorkbench ? hostedWorkbenchAccess(process.env.TED_WORKBENCH_PASSWORD) : null;
 const railwayVolume = process.env.RAILWAY_VOLUME_MOUNT_PATH || undefined;
 if (railway && !railwayVolume) throw new Error('Attach a persistent Railway volume before starting CHI Island.');
 const secureCookies = railway || process.env.TED_SECURE_COOKIE === '1';
 const publicOrigin = process.env.TED_ORIGIN ?? (process.env.RAILWAY_PUBLIC_DOMAIN
   ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : null);
 const persistentDirectory = railwayVolume ?? process.env.TED_DATA_DIR;
-const directory = persistentDirectory ?? (vercelPreview
+const directory = hostedWorkbench ? join(railwayVolume, 'resident-workbench')
+  : localWorkbench ? fileURLToPath(new URL('./data/resident-workbench/', import.meta.url)) : persistentDirectory ?? (vercelPreview
   ? join(tmpdir(), 'ted-island')
   : fileURLToPath(new URL('./data/', import.meta.url)));
 mkdirSync(directory, { recursive: true });
@@ -87,9 +94,24 @@ if(ownerIsUnique){
   }
 }
 const accounts = createAccounts(db,{secureCookies});
-const garden = createGarden(db);
+let workbenchLocked = false;
+const garden = createGarden(db, {
+  workbenchPlayer: workbenchEnabled ? workbenchPlayer : null,
+  workbenchLocked: () => workbenchLocked,
+});
+function isWorkbenchRequest(req) {
+  const allowed = hostedWorkbench ? canOpenHostedWorkbench(req) : localWorkbench &&
+    req.socket.remoteAddress === '127.0.0.1' && /^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host ?? '');
+  return allowed &&
+    new URL(req.url, 'http://localhost').searchParams.get('workbench') === '1';
+}
+function requestPlayer(req) {
+  return isWorkbenchRequest(req)
+    ? (hasWorkbenchSession(req) ? workbenchPlayer : null)
+    : accounts.player(req);
+}
 const emailDelivery = createEmailDelivery(db, {
-  origin: publicOrigin, key: process.env.RESEND_API_KEY, from: process.env.CHI_EMAIL_FROM,
+  origin: publicOrigin, key: workbenchEnabled ? undefined : process.env.RESEND_API_KEY, from: process.env.CHI_EMAIL_FROM,
 });
 const databaseHealth = db.prepare('SELECT 1');
 const getPDF = db.prepare('SELECT pdf FROM plants WHERE id=?');
@@ -112,7 +134,14 @@ function acceptRequest(scope,limit){
   count.total++;
   return true;
 }
+const uiTypes = new Map([['html','text/html'], ['css','text/css'], ['mjs','text/javascript'],
+  ['svg','image/svg+xml'], ['png','image/png']]);
 const files = new Map([
+  ...(workbenchEnabled ? [
+    ['/workbench', [new URL('./public/index.html', import.meta.url), 'text/html; charset=utf-8']],
+    ['/workbench.css', [new URL('./public/workbench.css', import.meta.url), 'text/css; charset=utf-8']],
+    ['/workbench.mjs', [new URL('./public/workbench.mjs', import.meta.url), 'text/javascript; charset=utf-8']],
+  ] : []),
   ['/', [new URL('./public/index.html', import.meta.url), 'text/html; charset=utf-8']],
   ...['index','spiral','verdant','pinwheel'].flatMap(page=> {
     const path=page==='index'?'/studios':'/studios/'+page;
@@ -145,7 +174,7 @@ function snapshot(player) {
 function broadcast() {
   const updates=new Map();
   for (const [res, client] of clients) {
-    if(accounts.player(client.req)!==client.player){
+    if(requestPlayer(client.req)!==client.player){
       res.end();
       continue;
     }
@@ -225,7 +254,7 @@ async function plant(req, res, player) {
   if (emblemYaw !== null && (!Number.isFinite(emblemYaw) || Math.abs(emblemYaw) > Math.PI)) {
     return json(res,400,{error:'Invalid seed throw orientation.'});
   }
-  const island = garden.home(player).island;
+  const island = garden.plantingIsland(player);
   if (field('island') !== String(island)) {
     return json(res,403,{error:'Return to your home island to plant.'});
   }
@@ -273,6 +302,14 @@ export async function handleRequest(req, res) {
       databaseHealth.get();
       return json(res,200,{ok:true,storage:railway?'railway-volume':vercelPreview&&!persistentDirectory?'temporary':'sqlite'});
     }
+    if (hostedWorkbench && !canOpenHostedWorkbench(req)) {
+      res.setHeader('WWW-Authenticate', 'Basic realm="Resident Workbench", charset="UTF-8"');
+      return json(res,401,{error:'Sign in to the Resident Workbench.'});
+    }
+    if (hostedWorkbench && req.method==='GET' && path==='/') {
+      res.writeHead(302, {Location:'/workbench', 'Cache-Control':'no-store'});
+      return res.end();
+    }
     if (!vercelPreview && req.method === 'GET' && /^\/ui\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(css|mjs|html|svg|png|woff2)$/i.test(path)) {
       const types = {
         css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8',
@@ -298,6 +335,21 @@ export async function handleRequest(req, res) {
       res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-cache' });
       return res.end(data);
     }
+    if (!vercelPreview && req.method === 'GET') {
+      const asset = path.match(/^\/ui\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(html|css|mjs|svg|png)$/i);
+      if (asset) {
+        let data;
+        try { data = readFileSync(new URL('./public' + path, import.meta.url)); }
+        catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+          return json(res,404,{error:'Not found.'});
+        }
+        const extension = asset[1].toLowerCase();
+        const type = uiTypes.get(extension) + (extension === 'png' ? '' : '; charset=utf-8');
+        res.writeHead(200, {'Content-Type':type,'Cache-Control':'no-cache'});
+        return res.end(data);
+      }
+    }
     if (!vercelPreview && req.method === 'GET' && files.has(path)) {
       const [url, type] = files.get(path);
       const data = readFileSync(url);
@@ -310,18 +362,18 @@ export async function handleRequest(req, res) {
     }
     if (req.method==='GET' && path==='/api/auth')return json(res,200,{account:accounts.current(req), emailAvailable:emailDelivery.available});
     if (req.method==='GET' && path==='/api/profile'){
-      const player=accounts.player(req);
+      const player=requestPlayer(req);
       return player ? json(res,200,garden.profile(player)) : json(res,401,{error:'Sign in to the garden.'});
     }
     if (req.method === 'GET' && path === '/api/profile/photo') {
-      const player=accounts.player(req);
+      const player=requestPlayer(req);
       const row=player&&garden.photoFor.get(player);
       if(!row?.photo)return json(res,404,{error:'No profile photo.'});
       res.writeHead(200,{'Content-Type':row.type,'Cache-Control':'private, no-store'});
       return res.end(row.photo);
     }
     if (req.method === 'GET' && (path === '/api/garden' || path === '/api/events')) {
-      const player=accounts.player(req);
+      const player=requestPlayer(req);
       if(!player||!garden.profile(player).completed)return json(res,403,{error:'Complete your player profile first.'});
       if(path==='/api/garden')return json(res,200,snapshot(player));
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no' });
@@ -333,7 +385,7 @@ export async function handleRequest(req, res) {
     }
     const exportMatch=/^\/api\/plants\/([a-f0-9-]{36})\/export$/.exec(path);
     if(req.method==='GET'&&exportMatch){
-      const player=accounts.player(req);
+      const player=requestPlayer(req);
       const data=player&&garden.exportPlant(player,exportMatch[1]);
       if(!data)return json(res,404,{error:'Plant export is unavailable.'});
       res.setHeader('Content-Disposition','attachment; filename="chi-island-plant.json"');
@@ -342,7 +394,7 @@ export async function handleRequest(req, res) {
     const match = /^\/api\/plants\/([a-f0-9-]{36})\/(article|water|comment|follow)$/.exec(path);
     if (req.method === 'GET' && match?.[2] === 'article') {
       const row = getPDF.get(match[1]);
-      const player=accounts.player(req);
+      const player=requestPlayer(req);
       if (!row?.pdf.length || !player || !garden.profile(player).completed || !garden.canRead(player,match[1])) return json(res, 404, { error: 'Article not found.' });
       res.writeHead(200, {
         'Content-Type': 'application/pdf', 'Content-Disposition': 'inline; filename="research-article.pdf"',
@@ -357,6 +409,39 @@ export async function handleRequest(req, res) {
       if (req.headers['x-ted-island'] !== 'garden' || req.headers['sec-fetch-site'] === 'cross-site' ||
         (origin && origin!==expected)) {
         return json(res, 403, { error: 'Open CHI Island to make changes.' });
+      }
+      if (path.startsWith('/api/workbench/')) {
+        if (!isWorkbenchRequest(req)) return json(res,404,{error:'Local workbench is unavailable.'});
+        if (path === '/api/workbench/enter') {
+          if (!garden.profile(workbenchPlayer).completed) {
+            garden.finishProfile(workbenchPlayer,{island:0,linkedin:'',shareLinkedin:false});
+          }
+          seedResidentExamples(db);
+          enterWorkbench(res, hostedWorkbench);
+          return json(res,200,{ok:true});
+        }
+        if (!hasWorkbenchSession(req)) return json(res,403,{error:'Open the local workbench first.'});
+        const body = await smallJSON(req);
+        if (path === '/api/workbench/reset-examples') {
+          resetResidentExamples(db,workbenchPlayer);
+          json(res,200,{garden:snapshot(workbenchPlayer)});
+          broadcast();
+          return;
+        }
+        if (path === '/api/workbench/jump') {
+          if (!islands.some(({id})=>id===body?.island)) return json(res,400,{error:'Choose one of the islands.'});
+          garden.jumpWorkbench(workbenchPlayer,body.island);
+          return json(res,200,{garden:snapshot(workbenchPlayer)});
+        }
+        if (path === '/api/workbench/bridges') {
+          if (typeof body?.locked !== 'boolean') return json(res,400,{error:'Choose a bridge state.'});
+          workbenchLocked = body.locked;
+          const result = snapshot(workbenchPlayer);
+          json(res,200,{garden:result});
+          broadcast();
+          return;
+        }
+        return json(res,404,{error:'Not found.'});
       }
       if(path.startsWith('/api/auth/')){
         const body=await smallJSON(req);
@@ -384,13 +469,13 @@ export async function handleRequest(req, res) {
         else if (path === '/api/auth/unsubscribe') result = accounts.unsubscribe(body.token);
         else if(path==='/api/auth/login')result=await accounts.login(req,res,body);
         else if(path==='/api/auth/logout'){
-          const player=accounts.player(req);
+          const player=requestPlayer(req);
           result=accounts.logout(req,res);
-          for(const [stream,client] of clients)if(client.player===player&&accounts.player(client.req)!==player)stream.end();
+          for(const [stream,client] of clients)if(client.player===player&&requestPlayer(client.req)!==player)stream.end();
         }else return json(res,404,{error:'Not found.'});
         return json(res,result.status??200,result.error?{error:result.error}:result);
       }
-      const player = accounts.player(req);
+      const player = requestPlayer(req);
       if (!player)return json(res,401,{error:'Sign in to the garden.'});
       if (path === '/api/profile') return await onboard(req,res,player);
       if (path === '/api/email-settings') {
@@ -473,7 +558,7 @@ export async function handleRequest(req, res) {
 }
 const heartbeat = setInterval(() => {
   for(const [res,client] of clients){
-    if(accounts.player(client.req)===client.player)res.write(': heartbeat\n\n');
+    if(requestPlayer(client.req)===client.player)res.write(': heartbeat\n\n');
     else res.end();
   }
 }, 15000);
@@ -486,7 +571,7 @@ if (startedDirectly) {
     void emailDelivery.flush().catch(error => console.error('CHI Island email maintenance:', error.message));
   },60_000);
   maintenance.unref();
-  server.listen(Number(process.env.PORT ?? 4173), process.env.HOST ?? (railway?'0.0.0.0':'127.0.0.1'), () => {
+  server.listen(Number(process.env.PORT ?? 4173), localWorkbench ? '127.0.0.1' : (process.env.HOST ?? (railway?'0.0.0.0':'127.0.0.1')), () => {
     console.log('CHI Island running at http://' + server.address().address + ':' + server.address().port);
   });
   function shutdown() {
