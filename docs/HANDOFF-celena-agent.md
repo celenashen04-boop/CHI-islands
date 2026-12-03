@@ -161,7 +161,7 @@ Cassius added the MIT `LICENSE` file below to both branches on Dec 3. Optionally
 
 ### Original proposal
 
-The submission form asks for the repository's licence, and a repository with no licence is not open source. Neither `main` nor `feat/v2-backend` has one yet. Cassius proposes **MIT**: the simplest common licence, the same one three.js uses (the only third-party code, `public/island-kit/THREE-LICENSE.txt`), and it lets judges and others reuse the work. **Confirm with the whole team first**, since it covers everyone's code.
+The submission form asks for the repository's licence, and a repository with no licence is not open source. At the time, neither `main` nor `feat/v2-backend` had one. Cassius proposes **MIT**: the simplest common licence, the same one three.js uses (the only third-party code, `public/island-kit/THREE-LICENSE.txt`), and it lets judges and others reuse the work. **Confirm with the whole team first**, since it covers everyone's code.
 
 Then add a `LICENSE` file at the repository root with the standard MIT text:
 
