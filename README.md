@@ -37,6 +37,10 @@ The production site and studio now build the islands from the same reviewed sour
 
 Open [Island Studio](https://ted-island.vercel.app/studios) to inspect one island at a time in orbit or on foot. For local source editing, run `node studio-server.mjs` and open [the standalone studio](http://127.0.0.1:4174/studios). See the [Island Studio editing guide](docs/island-studio.md).
 
+## Resident Workbench
+
+The Resident Workbench is a separate team preview for reviewing all three islands, bridge access, and sample plant growth. See the [workbench guide](https://github.com/celenashen04-boop/ted-island/blob/resident-workbench/docs/resident-workbench.md) and the [workbench branch](https://github.com/celenashen04-boop/ted-island/tree/resident-workbench).
+
 ## Design references
 
 - [Growth and bridges](docs/growth-and-bridges.html) shows the five acorn oak stages, bridge design studies, and an interactive crossing. Open the HTML in a browser.
