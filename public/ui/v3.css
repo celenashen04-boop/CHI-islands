@@ -1,0 +1,88 @@
+/* UI v3 pieces chosen by Cassius on Dec 3 (docs/ui-v3-options/README.md).
+   Return home button, Add to Home Screen tip, connection bar, empty catalog line.
+   Load after tokens.css, components.css, panels.css and game.css.
+   Every class starts with ui-. */
+
+/* ---------- Return home (in the + spot while visiting) ---------- */
+.ui-return-home {
+  position: absolute;
+  z-index: 3;
+  right: var(--game-hud-right, 12px);
+  bottom: var(--game-hud-bottom, 12px);
+  min-height: var(--game-hud-size, 52px);
+  padding-inline: var(--space-16);
+}
+.ui-return-home[hidden] { display: none; }
+
+/* ---------- Add to Home Screen tip (bottom center, clear of the joystick and +) ---------- */
+.ui-home-tip {
+  position: absolute;
+  z-index: 4;
+  left: 50%;
+  bottom: var(--game-hud-bottom, 12px);
+  transform: translateX(-50%);
+  width: min(420px, calc(100% - 2 * (var(--game-hud-size, 52px) * 2 + 24px)));
+  min-width: min(300px, calc(100% - 24px));
+}
+.ui-home-tip[hidden] { display: none; }
+.ui-home-tip__share {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  margin: 0 2px;
+  vertical-align: -3px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Connection bar (top edge, never blocks taps) ---------- */
+.ui-connection {
+  position: absolute;
+  z-index: 30;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  height: 24px;
+  padding-top: var(--game-safe-top, 0px);
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
+  font: 400 11px/1 var(--font-mono);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+  animation: ui-connection-in var(--motion-duration-fast, 160ms) var(--motion-ease-out, ease-out) both;
+}
+.ui-connection[hidden] { display: none; }
+/* While the bar shows, the top HUD row moves down by its height so nothing is covered. */
+.world:has(> .ui-connection:not([hidden])) {
+  --game-hud-top: calc(var(--game-safe-top, 0px) + 24px + 12px);
+}
+.ui-connection[data-state="online"], .ui-connection[data-state="leaving"] { background: var(--color-island-sustainability); }
+.ui-connection[data-state="leaving"] { animation: ui-connection-out 250ms var(--motion-ease-in, ease-in) both; }
+.ui-connection__spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: ui-connection-spin 900ms linear infinite;
+}
+.ui-connection:not([data-state="offline"]) .ui-connection__spinner { display: none; }
+@keyframes ui-connection-in { from { transform: translateY(-100%); } }
+@keyframes ui-connection-out { to { transform: translateY(-100%); } }
+@keyframes ui-connection-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .ui-connection, .ui-connection[data-state="leaving"] { animation: none; }
+  .ui-connection__spinner { animation: none; border-right-color: currentColor; opacity: .7; }
+}
+
+/* ---------- Empty catalog: where your own island's seeds are ---------- */
+.ui-catalog__own { display: grid; justify-items: start; gap: var(--space-12); }
+.ui-catalog__own[hidden] { display: none; }
