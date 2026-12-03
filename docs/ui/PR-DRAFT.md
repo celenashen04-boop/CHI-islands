@@ -1,5 +1,5 @@
-<!-- Draft PR description for ui/v2-look. Not opened yet; nothing is being merged. -->
-<!-- Open question before opening: CLAUDE.md (agent instructions for Cassius's workstream) stays at the repo root for now. Decide when the PR is opened whether it goes in the team PR or moves out (for example to docs/ui/). -->
+<!-- Description for PR #2 "UI/v2 look" (ui/v2-look into main), opened by Cassius on Nov 23. The PR's description is still empty: paste everything below these notes into it. Nothing is being merged. -->
+<!-- Open question: CLAUDE.md (agent instructions for Cassius's workstream) is at the repo root, so it is part of PR #2. Decide before merging whether it stays in the team PR or moves out (for example to docs/ui/). -->
 
 ## UI v2 · Poster Signal (Cassius)
 
