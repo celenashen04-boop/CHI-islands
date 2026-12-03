@@ -155,6 +155,49 @@ Run `npm run dev` and open `http://127.0.0.1:4173/?preview=mobile-game` at 932 �
 - **PR #2 (`ui/v2-look` into `main`)**: everything in it is already in `feat/v2-backend`. Cassius suggests closing it; Celena decides.
 - New copy to confirm with the team: "Return home", "Play full screen", "Tap Share, then Add to Home Screen. Open CHI Island from your home screen and log in with I have an ID.", "Reconnecting to the garden", "Back online", "Seeds from your own island are in Island plants.", "See your island’s plants".
 
+## Step 7 · Add an open source licence (needed for the submission form)
+
+The submission form asks for the repository's licence, and a repository with no licence is not open source. Neither `main` nor `feat/v2-backend` has one yet. Cassius proposes **MIT**: the simplest common licence, the same one three.js uses (the only third-party code, `public/island-kit/THREE-LICENSE.txt`), and it lets judges and others reuse the work. **Confirm with the whole team first**, since it covers everyone's code.
+
+Then add a `LICENSE` file at the repository root with the standard MIT text:
+
+```text
+MIT License
+
+Copyright (c) 2026 the CHI Island team
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+and set `"license": "MIT"` in `package.json`. Keep `public/island-kit/THREE-LICENSE.txt` as it is. The licence must be on whichever branch the submitted repository link points to (`main`, once `feat/v2-backend` is merged in).
+
+## Question for Celena · one branch from now on?
+
+Cassius asks: **can `feat/v2-backend` be merged into `main`, so everyone works straight on `main` with no more branches?** He cannot do much with branches and would like his work to land in one place.
+
+- **For:** one place where the game lives; no work going stale on side branches (PR #2 is an example).
+- **Against:** `main` deploys (Vercel production, and Railway if it points there), so a broken push reaches the live game and the judges. There is no review before a change lands, and two people pushing at once will collide.
+- **If yes:** merge `feat/v2-backend` into `main` (it contains old `main`, so the merge is straightforward), test locally before every push, run `git pull --rebase` before pushing, keep commits small, and still use a short-lived branch for anything risky. Close PR #2 and decide what happens to PR #1 (`docs/v2-logic`) and PR #3.
+- **If no:** tell Cassius which branch to put his work on.
+
+Either way, please reply to Cassius with the decision.
+
 ## References
 
 - `docs/ui-v3-options/README.md`: decisions, option sheets, piece APIs.
