@@ -53,6 +53,8 @@ export function createIslandRenderer({nativePlants=false}={}) {
   const pixelSize = new THREE.Vector2();
   const plants = createPlantBillboards(scene);
   const trees = nativePlants ? createPlantedTrees(scene,models) : null;
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let previewGarden = [], lastPlantPaint;
   const pickRay = new THREE.Raycaster();
   const pickPoint = new THREE.Vector2();
   const cameraForward = new THREE.Vector3();
@@ -60,6 +62,26 @@ export function createIslandRenderer({nativePlants=false}={}) {
   const tagBounds = new WeakMap();
   const tagHits = [];
   let tagOccluders, tagIsland;
+
+  function drawGarden(island, origin, localGarden, yaw, artwork, paint) {
+    if (!trees) {
+      plants.draw(localGarden,origin,yaw,artwork,paint);
+      return;
+    }
+    const now = performance.now();
+    const garden = [...localGarden];
+    const represented = new Set(localGarden.map(plant => plant.island + ':' + plant.id));
+    for (const plant of previewGarden) {
+      if (plant.island === island || represented.has(plant.island + ':' + plant.id)) continue;
+      const group = models[plant.island].group;
+      if (!group.visible) continue;
+      const seedY = .105 + (reducedMotion?.matches ? 0 : Math.sin(now*.003 + plant.x*2 + plant.z)*.038);
+      garden.push({...plant, seedY, x: plant.x + group.position.x - origin[0],
+        y: plant.y + group.position.y - origin[1], z: plant.z + group.position.z - origin[2]});
+    }
+    const native = trees.drawPlanted(island,garden,origin,now);
+    plants.draw(garden,origin,yaw,artwork,paint,native);
+  }
 
   function nearbyTagOccluders() {
     const nearby = [];
@@ -167,6 +189,13 @@ export function createIslandRenderer({nativePlants=false}={}) {
       bridge.position.set(location.x * islandSpacing, location.y * islandSpacing, location.z * islandSpacing);
     },
     nativePlants,
+    setPlantPreviews(records) {
+      if (!trees) return;
+      previewGarden = records.filter(plant => models[plant.island]).map(plant => {
+        const x = plant.x * islandScale, z = plant.z * islandScale;
+        return {...plant, x, z, y: models[plant.island].queryIsland(x,z,0).height};
+      });
+    },
     blocksPlantedMovement(island,plant,...motion) {
       return trees?.blocksPlanted(island,plant,...motion) ?? false;
     },
@@ -233,8 +262,8 @@ export function createIslandRenderer({nativePlants=false}={}) {
       bridge.visible = true;
       gateGroup.visible = true;
       const origin = [location.x * islandSpacing,location.y * islandSpacing,location.z * islandSpacing];
-      const native = trees?.drawPlanted(island,garden,origin,performance.now());
-      plants.draw(garden,origin,yaw,artwork,paint,native);
+      lastPlantPaint = paint;
+      drawGarden(island,origin,garden,yaw,artwork,paint);
       setMoodView('player');
       const horizontal = Math.cos(pitch);
       perspective.position.set(x + location.x * islandSpacing, eye + location.y * islandSpacing, z + location.z * islandSpacing);
@@ -252,8 +281,8 @@ export function createIslandRenderer({nativePlants=false}={}) {
       for (const [index, model] of models.entries()) model.group.visible = !artwork.has('island-' + index);
       bridge.visible = false;
       gateGroup.visible = false;
-      trees?.hidePlanted();
-      plants.hide();
+      if (trees && lastPlantPaint) drawGarden(null,[0,0,0],[],yaw,artwork,lastPlantPaint);
+      else plants.hide();
       setMoodView('world');
       const unit = islandSpacing / scale;
       overview.left = -width * .5 * unit;

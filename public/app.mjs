@@ -564,6 +564,7 @@ function reportAccess(access) {
 
 function updateGarden(carryPose = false) {
   plants = state.plants.filter(plant => plant.island === currentIsland);
+  islandRenderer?.setPlantPreviews(state.plantPreviews ?? state.plants);
   const bridgePrompt=prompt.firstElementChild?.dataset;
   if(bridgePrompt?.bridgeDestination!==undefined &&
     (Number(bridgePrompt.bridgeIsland)!==currentIsland ||

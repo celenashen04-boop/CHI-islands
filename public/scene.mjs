@@ -438,7 +438,7 @@ export function createScene(canvas, { onPlant, onLanding, onThrowRequest, throwC
           displayGates.push(local?.gate??makeGate(path,index));
         }
         if (!permanent && (end.island!==currentIsland || (open && plants.find(plant=>plant.id===span.seed)?.growth!==4))) {
-          bridgeTrees.set(end.island+':'+span.seed,{...end.tree,id:span.seed,growth:span.growth,remote:end.island!==currentIsland});
+          bridgeTrees.set(end.island+':'+span.seed,{...end.tree,id:span.seed,island:end.island,growth:span.growth,remote:end.island!==currentIsland});
         }
         traceOakConnection(path,index,permanent?4:span.growth,open,drawBough);
       }

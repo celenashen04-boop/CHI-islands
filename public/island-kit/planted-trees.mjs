@@ -21,13 +21,14 @@ export function createPlantedTrees(scene, models) {
   const spawns = models.map(model => model.spawn());
   const planted = new Map();
   const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  let activeIsland;
 
   function modelFor(island, plant) {
     const key = island + ':' + plant.id;
     if (!planted.has(key) && sources[island]) {
       const mesh = createTreeLifecycle(scene, sources[island], .88, models[island]);
       mesh.object.userData.tagId = plant.id;
-      planted.set(key, {mesh});
+      planted.set(key, {mesh,island});
     }
     return planted.get(key);
   }
@@ -53,17 +54,21 @@ export function createPlantedTrees(scene, models) {
 
   return {
     drawPlanted(island, garden, origin, now) {
+      activeIsland = island;
       const native = new Set();
       const current = new Set();
       for (const plant of garden) {
-        const entry = modelFor(island, plant);
+        const placementIsland = plant.island ?? island;
+        const entry = modelFor(placementIsland, plant);
         if (!entry) continue;
-        const key = island + ':' + plant.id;
+        const key = placementIsland + ':' + plant.id;
         current.add(key);
         const form = formFor(entry, plant, now);
         entry.stage = form.stage;
-        const spawn = spawns[island];
-        const emblemYaw = plant.emblemYaw ?? Math.atan2(spawn.x - plant.x, spawn.z - plant.z);
+        const spawn = spawns[placementIsland];
+        const position = models[placementIsland].group.position;
+        const emblemYaw = plant.emblemYaw ?? Math.atan2(
+          spawn.x + position.x - origin[0] - plant.x, spawn.z + position.z - origin[2] - plant.z);
         entry.mesh.draw({...plant, growth: form.growth, previewStage: form.stage,
           dormancyAmount: form.amount, emblemYaw}, origin, now);
         if (form.growth) native.add(plant);
@@ -75,11 +80,9 @@ export function createPlantedTrees(scene, models) {
       }
       return native;
     },
-    hidePlanted() {
-      for (const entry of planted.values()) entry.mesh.hide();
-    },
     tagTargets() {
-      return [...planted.values()].map(entry => entry.mesh.object).filter(root => root.visible);
+      return [...planted.values()].filter(entry => entry.island === activeIsland && entry.mesh.object.visible)
+        .map(entry => entry.mesh.object);
     },
     stage(island, id) {
       return planted.get(island + ':' + id)?.stage;

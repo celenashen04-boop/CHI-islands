@@ -38,4 +38,21 @@ test('resident trees follow earned stages, preserve stems in dormancy, and reviv
     trees.drawPlanted(island, [], [0, 0, 0], 3100);
     assert.deepEqual(trees.tagTargets(), []);
   }
+
+  const origin = models[0].group.position.toArray();
+  const target = models[1].group.position.toArray();
+  const local = {id:'shared-idea',island:0,growth:4,x:1,y:0,z:1};
+  const remote = {id:'shared-idea',island:1,growth:4,x:target[0]-origin[0]+1,
+    y:target[1]-origin[1],z:target[2]-origin[2]+1};
+  trees.drawPlanted(0,[local,remote],origin,4000);
+  const oldLocal = trees.tagTargets()[0];
+  const destination = scene.children.find(root=>root.userData.tagId===remote.id&&root!==oldLocal);
+  assert.ok(destination.visible);
+  assert.deepEqual(trees.tagTargets(),[oldLocal]);
+
+  trees.drawPlanted(1,[{...remote,x:1,y:0,z:1},{...local,x:1+origin[0]-target[0],
+    y:origin[1]-target[1],z:1+origin[2]-target[2]}],target,4100);
+  assert.deepEqual(trees.tagTargets(),[destination]);
+  assert.deepEqual(destination.position.toArray(),[target[0]+1,target[1],target[2]+1]);
+  assert.equal(trees.stage(1, remote.id),'mature');
 });
