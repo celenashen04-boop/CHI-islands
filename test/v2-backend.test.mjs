@@ -178,7 +178,15 @@ test('isolated sessions, island access, live events and persistence on restart',
   assert.equal((await live()).worldBridges.length,3);
   const original=await plant(a,0,undefined,-1.25);
   assert.equal((await a('/api/email-settings', { email:'author@example.test', remindReplies:true })).status,200);
-  assert.equal((await live()).catalog[0].id,original.id);
+  const beforeCrossing=await live();
+  assert.equal(beforeCrossing.catalog[0].id,original.id);
+  assert.equal(beforeCrossing.plants.some(plant=>plant.id===original.id),false);
+  const preview=beforeCrossing.plantPreviews.find(plant=>plant.id===original.id);
+  assert.deepEqual(Object.keys(preview).sort(),
+    ['displayScale','dormant','emblemYaw','growth','id','island','originalIsland','x','z']);
+  assert.equal(preview.island,0);
+  assert.equal(preview.growth,0);
+  assert.equal(preview.emblemYaw,-1.25);
   const adopt=await plant(b,1,original.id,2.1);
   assert.equal(adopt.access.addedHours,48);
   const adoptedPlacement=(await live()).plants[0];
@@ -189,6 +197,8 @@ test('isolated sessions, island access, live events and persistence on restart',
   assert.equal((await plant(b,1,original.id)).unchanged,true);
   assert.equal((await a('/api/plants/'+original.id+'/follow',{island:0,enabled:true})).status,200);
   assert.equal((await b('/api/cross',{island:0})).status,200);
+  const arrived=(await b('/api/garden')).data.plants.find(plant=>plant.id===original.id&&plant.island===0);
+  for (const [key,value] of Object.entries(preview)) assert.equal(arrived[key],value);
   const comment=await b('/api/plants/'+original.id+'/comment',{island:0,text:'Judges can participate.'});
   assert.ok(Math.abs(comment.data.access.addedHours-36)<.001);
   assert.equal((await b('/api/plants/'+original.id+'/comment',{island:0,text:'<em>A second thought.</em>'})).data.access,null);
@@ -198,6 +208,7 @@ test('isolated sessions, island access, live events and persistence on restart',
   const commentNotice = view.notifications.find(item => item.type === 'comment');
   assert.ok(commentNotice);
   assert.equal(view.plants[0].growth,1);
+  assert.equal(view.plantPreviews.find(plant=>plant.id===original.id&&plant.island===1).growth,1);
   assert.equal(view.plants[0].emblemYaw,-1.25);
   assert.equal(view.plants[0].comments[0].resident,bId);
   assert.equal(view.followed[0].newReplies, 2);

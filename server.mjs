@@ -20,7 +20,7 @@ const hostedWorkbench = !vercelPreview && railway && process.env.TED_HOSTED_WORK
 const localWorkbench = !vercelPreview && !railway && process.env.TED_MODELING_WORKBENCH === '1';
 const workbenchEnabled = localWorkbench || hostedWorkbench;
 const railwayVolume = process.env.RAILWAY_VOLUME_MOUNT_PATH || undefined;
-if (railway && !railwayVolume) throw new Error('Attach a persistent Railway volume before starting CHI Island.');
+if (railway && !railwayVolume) throw new Error('Attach a persistent Railway volume before starting CHI Islands.');
 const secureCookies = railway || process.env.TED_SECURE_COOKIE === '1';
 const publicOrigin = process.env.TED_ORIGIN ?? (process.env.RAILWAY_PUBLIC_DOMAIN
   ? 'https://' + process.env.RAILWAY_PUBLIC_DOMAIN : null);
@@ -193,7 +193,7 @@ async function readForm(req,res,maxSize,limitMessage) {
     return null;
   }
   if(!type.startsWith('multipart/form-data;')){
-    json(res,415,{error:'Submit the form from CHI Island.'});
+    json(res,415,{error:'Submit the form from CHI Islands.'});
     return null;
   }
   const chunks=[];
@@ -305,10 +305,11 @@ export async function handleRequest(req, res) {
       res.writeHead(302, {Location:'/workbench', 'Cache-Control':'no-store'});
       return res.end();
     }
-    if (!vercelPreview && req.method === 'GET' && /^\/ui\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(css|mjs|html|svg|png|woff2)$/i.test(path)) {
+    if (!vercelPreview && req.method === 'GET' && /^\/ui\/(?:[a-z0-9-]+\/)*[a-z0-9-]+\.(css|mjs|html|svg|png|woff2|webmanifest|ico)$/i.test(path)) {
       const types = {
         css: 'text/css; charset=utf-8', mjs: 'text/javascript; charset=utf-8',
         html: 'text/html; charset=utf-8', svg: 'image/svg+xml', png: 'image/png', woff2: 'font/woff2',
+        webmanifest: 'application/manifest+json; charset=utf-8', ico: 'image/x-icon',
       };
       const extension = path.slice(path.lastIndexOf('.') + 1).toLowerCase();
       try {
@@ -403,7 +404,7 @@ export async function handleRequest(req, res) {
         ?(vercelPreview||secureCookies?'https://':'http://')+req.headers.host:null);
       if (req.headers['x-ted-island'] !== 'garden' || req.headers['sec-fetch-site'] === 'cross-site' ||
         (origin && origin!==expected)) {
-        return json(res, 403, { error: 'Open CHI Island to make changes.' });
+        return json(res, 403, { error: 'Open CHI Islands to make changes.' });
       }
       if (path.startsWith('/api/workbench/')) {
         if (!isWorkbenchRequest(req)) return json(res,404,{error:'Local workbench is unavailable.'});
@@ -456,7 +457,7 @@ export async function handleRequest(req, res) {
           const id = typeof body.id === 'string' ? body.id.trim().toLowerCase() : '';
           if (acceptRequest('reset-ip:' + req.socket.remoteAddress, 8) && acceptRequest('reset-id:' + id, 2)) {
             const reset = accounts.createReset(id);
-            if (reset) void emailDelivery.reset(reset).catch(error => console.error('CHI Island password email:', error.message));
+            if (reset) void emailDelivery.reset(reset).catch(error => console.error('CHI Islands password email:', error.message));
           }
           result = { ok: true };
         }
@@ -563,11 +564,11 @@ if (startedDirectly) {
   const maintenance=setInterval(()=>{
     try {if(garden.runMaintenance())broadcast();}
     catch(error){console.error('Garden maintenance failed:',error.message);}
-    void emailDelivery.flush().catch(error => console.error('CHI Island email maintenance:', error.message));
+    void emailDelivery.flush().catch(error => console.error('CHI Islands email maintenance:', error.message));
   },60_000);
   maintenance.unref();
   server.listen(Number(process.env.PORT ?? 4173), localWorkbench ? '127.0.0.1' : (process.env.HOST ?? (railway?'0.0.0.0':'127.0.0.1')), () => {
-    console.log('CHI Island running at http://' + server.address().address + ':' + server.address().port);
+    console.log('CHI Islands running at http://' + server.address().address + ':' + server.address().port);
   });
   function shutdown() {
     clearInterval(heartbeat);

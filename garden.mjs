@@ -204,7 +204,8 @@ export function createGarden(db, { workbenchPlayer = null, workbenchLocked = () 
       const mature=local.filter(item=>item.growth===4&&!item.dormant).length;
       return {...entry,mature,total:local.length};
     });
-    const visiblePlants=allLocations.filter(item=>accessible.has(item.island)&&bySeed.has(item.seed));
+    const plantedLocations=allLocations.filter(item=>bySeed.has(item.seed));
+    const visiblePlants=plantedLocations.filter(item=>accessible.has(item.island));
     const readableSeeds=new Set(visiblePlants.map(item=>item.seed));
     return {
       home:island, position, islands:islandSummary, bridges, worldBridges, access:outward, serverTime:now,
@@ -217,6 +218,10 @@ export function createGarden(db, { workbenchPlayer = null, workbenchLocked = () 
         const plant=bySeed.get(seed);
         // Send a list so the UI can show multiple origins when the data model supports them.
         return {...plant,...location,originIslands:[plant.originalIsland]};
+      }),
+      plantPreviews:plantedLocations.map(({seed,island,x,z,emblemYaw})=>{
+        const {originalIsland,growth,dormant,displayScale}=bySeed.get(seed);
+        return {id:seed,island,x,z,emblemYaw,originalIsland,growth,dormant,displayScale};
       }),
       followed:followedSeeds.all(player).flatMap(({seed,newReplies})=>{
         const card = bySeed.get(seed);

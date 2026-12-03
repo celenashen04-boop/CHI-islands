@@ -91,7 +91,7 @@ export function createEmailDelivery(db, { origin, key, from, send = fetch }) {
     available,
     async reset({ token, email, id }) {
       const url = escape(link({ reset: token }, { token: true }));
-      await deliver(email, 'Reset your CHI Island password',
+      await deliver(email, 'Reset your CHI Islands password',
         `<p>Reset the password for ${escape(id)}. This link expires in 30 minutes.</p><p><a href="${url}">Set a new password</a></p>`,
         'chi-reset-' + digest(token));
     },
@@ -108,7 +108,7 @@ export function createEmailDelivery(db, { origin, key, from, send = fetch }) {
         }
         for (const group of [...groups, ...accessGroups.values()]) {
           try { await sendGroup(group); }
-          catch (error) { console.error('CHI Island email delivery:', error.message); }
+          catch (error) { console.error('CHI Islands email delivery:', error.message); }
         }
       } finally { running = false; }
     },

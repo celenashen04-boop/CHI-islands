@@ -21,6 +21,10 @@ import { createTutorial, TUTORIAL_STEPS } from './ui/tutorial.mjs';
 import { createRotatePrompt } from './ui/rotate-prompt.mjs';
 import { createViewIdeaPill, createLandingMarker, createLockedPrompt, createEdgePrompt, createActionFeedback, createHomePlantPrompt } from './ui/world-feedback.mjs';
 import { accessToast, plantedToast, toastRegion } from './ui/toast.mjs';
+import { createReturnHomeButton } from './ui/return-home.mjs';
+import { createHomeScreenTip } from './ui/home-screen-tip.mjs';
+import { createConnectionBar } from './ui/connection-bar.mjs';
+import { attachOwnIslandHint } from './ui/catalog-own-island.mjs';
 
 const byId = id => document.getElementById(id);
 const map = byId('map');
@@ -50,6 +54,7 @@ let state, account, catalog, access, emailPreferences;
 let emailAvailable = false;
 let currentIsland = null;
 let plants = [];
+let plantsPanelIsland;
 let selectedAdoption, pendingPlant, openPlant, activePanel;
 let live = false;
 let crossing = false;
@@ -62,7 +67,12 @@ const ideaPill = createViewIdeaPill({ onOpen: () => focusedPlant && showIdea(foc
 const landing = createLandingMarker('valid');
 landing.element.hidden = true;
 sceneFeedback.append(ideaPill.element, landing.element, prompt);
-playerView.append(sceneFeedback);
+const returnHome = createReturnHomeButton({ onReturn: async () => {
+  if (await crossHome()) map.focus({ preventScroll: true });
+} });
+const homeTip = createHomeScreenTip();
+const connection = createConnectionBar();
+playerView.append(sceneFeedback, returnHome.element, homeTip.element, connection.element);
 
 function showScenePrompt(element, { persist = false } = {}) {
   if (!persist && prompt.firstElementChild?.dataset.requiresChoice) return;
@@ -373,7 +383,12 @@ function startTutorial() {
 function finishTutorial() {
   try { localStorage.setItem(tutorialKey(), '1'); } catch { /* Play still works without storage. */ }
   playerView.inert = false;
+  maybeShowHomeTip();
   map.focus({ preventScroll: true });
+}
+
+function maybeShowHomeTip() {
+  if (state && !portrait.matches && !playerView.inert) homeTip.maybeShow();
 }
 
 function setupHomePanels() {
@@ -393,6 +408,7 @@ function setupHomePanels() {
     onView: seed => goToPlant(seed.id),
     onClose: () => panelClosed(catalog),
   });
+  attachOwnIslandHint(catalog, { onOpen: () => openIslandPlants(state.home) });
   access = createAccessPanel({
     homeIsland: state.home,
     islands: accessRows(),
@@ -436,20 +452,25 @@ function goToPlant(id) {
   choice.focus();
 }
 
-async function travelToPlant(id) {
-  if (currentIsland !== state.home) {
-    if (crossing || !live) { announce('Connecting to the garden…'); return; }
-    crossing = true;
-    try {
-      const result = await post('/api/cross', { island: state.home });
-      receiveGarden(result.garden, { restorePosition: false });
-    } catch (error) {
-      announce(error.message);
-      return;
-    } finally {
-      crossing = false;
-    }
+async function crossHome() {
+  if (crossing || !live) { announce('Connecting to the garden…'); return false; }
+  crossing = true;
+  returnHome.setBusy(true);
+  try {
+    const result = await post('/api/cross', { island: state.home });
+    receiveGarden(result.garden, { restorePosition: false });
+    return true;
+  } catch (error) {
+    announce(error.message);
+    return false;
+  } finally {
+    crossing = false;
+    returnHome.setBusy(false);
   }
+}
+
+async function travelToPlant(id) {
+  if (currentIsland !== state.home && !await crossHome()) return;
   const plant = state.plants.find(item => item.id === id && item.island === state.home);
   if (!plant || !scene.facePlant(id)) { announce('That plant could not be found on your island.'); return; }
   savePosition();
@@ -462,8 +483,14 @@ function findBridge(destination) {
   if (scene.faceBridge(destination)) announce('Follow the branches to the bridge and walk across.');
 }
 
-function openIslandPlants() {
-  if (state) openPanel(islandPlants, [{ island: currentIsland, plants: plants.map(plantRow) }]);
+function islandPlantRows(island) {
+  return state.plants.filter(plant => plant.island === island).map(plantRow);
+}
+
+function openIslandPlants(island = currentIsland) {
+  if (!state) return;
+  plantsPanelIsland = island;
+  openPanel(islandPlants, [{ island, plants: islandPlantRows(island) }]);
 }
 
 function openPlantForm() {
@@ -600,7 +627,9 @@ function scenePlants(records = plants) {
 
 function updatePreviewGarden() {
   if (workbenchMode) {
-    islandRenderer?.setPreviewGarden(scenePlants(state?.plants ?? []), workbench?.specimen);
+    islandRenderer?.setPlantPreviews(scenePlants(state.plants), workbench?.specimen);
+  } else {
+    islandRenderer?.setPlantPreviews(state.plantPreviews ?? state.plants);
   }
 }
 
@@ -613,7 +642,7 @@ function updateGarden(carryPose = false) {
     clearTimeout(promptTimer);
     prompt.replaceChildren();
   }
-  scene.update(scenePlants(), currentIsland, state.bridges, { carryPose, worldBridges: workbenchMode ? state.worldBridges : undefined });
+  scene.update(scenePlants(), currentIsland, state.bridges, { carryPose, worldBridges: state.worldBridges });
   workbench?.setIsland(currentIsland, state.workbench.locked);
   updatePreviewGarden();
   const visiting = currentIsland !== state.home;
@@ -623,6 +652,8 @@ function updateGarden(carryPose = false) {
   byId('island-name').textContent = islandName(currentIsland);
   byId('island-context').textContent = visiting ? 'Visiting' : 'Home island';
   seedLauncher.hidden = visiting && !workbenchMode;
+  returnHome.setIsland(state.home);
+  returnHome.setVisible(seedLauncher.hidden);
   const launchLabel = selectedAdoption ? 'Plant adopted seed' : 'Plant a seed';
   seedLauncher.dataset.launchLabel = launchLabel;
   if (seedLauncher.getAttribute('aria-pressed') !== 'true') {
@@ -647,7 +678,9 @@ function renderPanels() {
     growing: seed.growth > 0, planted: seed.plantedHere,
   }))));
   changedData(access, accessRows(), list => access.update(list));
-  changedData(islandPlants, plants.map(plantRow), list => islandPlants.update(list));
+  if (activePanel === islandPlants) {
+    changedData(islandPlants, islandPlantRows(plantsPanelIsland), list => islandPlants.update(list));
+  }
   const followedRows = state.followed.map(plant => ({
     ...plantRow(plant), newReplies: plant.newReplies,
   }));
@@ -708,10 +741,11 @@ function receiveGarden(next, { restorePosition = true, carryPose = false } = {})
       try { if (!localStorage.getItem(tutorialKey())) startTutorial(); }
       catch { startTutorial(); }
     }
+    maybeShowHomeTip();
   }
 }
 
-islandChip.addEventListener('click', openIslandPlants);
+islandChip.addEventListener('click', () => openIslandPlants());
 byId('open-world').addEventListener('click', () => {
   if (!state) return announce('Connecting to the garden…');
   worldView.hidden = false;
@@ -753,10 +787,13 @@ function savePosition() {
 
 function connectGarden() {
   const stream = new EventSource(apiPath('/api/events'));
-  stream.addEventListener('message', event => receiveGarden(JSON.parse(event.data)));
+  stream.addEventListener('message', event => {
+    receiveGarden(JSON.parse(event.data));
+    connection.setOnline();
+  });
   stream.addEventListener('error', () => {
     live = false;
-    announce('Reconnecting to the garden…');
+    connection.setOffline();
     if (state) renderPanels();
   });
   setInterval(()=>{if(!crossing)savePosition();},3000);
@@ -853,7 +890,7 @@ function showAccountUtility(title, ...content) {
 }
 
 function showAccountNotice(message, next, label = 'Continue') {
-  showAccountUtility('CHI Island', el('p', { role: 'status' }, message),
+  showAccountUtility('CHI Islands', el('p', { role: 'status' }, message),
     el('button', { type: 'button', onclick: next, class: 'ui-btn' }, label));
 }
 
@@ -978,6 +1015,8 @@ function updateOrientation() {
       map.focus({preventScroll:true});
     }
   }
+  if (portrait.matches) homeTip.hide();
+  else maybeShowHomeTip();
 }
 
 async function enterFullscreen() {
