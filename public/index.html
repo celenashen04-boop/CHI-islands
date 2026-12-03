@@ -3,8 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="description" content="A shared research garden on a floating island.">
-  <title>CHI Island · Research Garden</title>
+  <meta name="description" content="A shared research garden on three floating islands.">
+  <title>CHI Islands</title>
+  <link rel="icon" href="/ui/app-icon/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/ui/app-icon/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/ui/app-icon/apple-touch-icon.png">
+  <link rel="manifest" href="/ui/app-icon/site.webmanifest">
+  <meta name="theme-color" content="#91a7d3">
+  <meta name="apple-mobile-web-app-title" content="CHI Islands">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/ui/tokens.css">
   <link rel="stylesheet" href="/ui/components.css">
@@ -12,9 +21,10 @@
   <link rel="stylesheet" href="/ui/onboarding.css">
   <link rel="stylesheet" href="/ui/panels.css">
   <link rel="stylesheet" href="/ui/game.css">
+  <link rel="stylesheet" href="/ui/v3.css">
 </head>
 <body>
-  <main class="world" aria-label="CHI Island research garden">
+  <main class="world" aria-label="CHI Islands research garden">
     <button type="button" id="open-world" data-art="world" class="ui-icon-btn round-button world-button" aria-label="Open World View" title="World View">
       <svg class="hud-icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65">
         <circle cx="12" cy="12" r="9"/>
@@ -49,11 +59,11 @@
     <canvas id="world-map" aria-label="Rotatable map of the CHI islands. Select your home island to return to Player View."></canvas>
     <button type="button" id="home-island" class="ui-world-home" hidden></button>
   </section>
-  <dialog id="onboarding" aria-label="CHI Island onboarding"></dialog>
+  <dialog id="onboarding" aria-label="CHI Islands onboarding"></dialog>
   <dialog id="landscape-required" aria-labelledby="ui-rotate-title" aria-describedby="ui-rotate-body"></dialog>
   <template id="mobile-preview">
     <main class="mobile-preview">
-      <iframe title="CHI Island landscape phone preview"></iframe>
+      <iframe title="CHI Islands landscape phone preview"></iframe>
     </main>
   </template>
   <script type="module">

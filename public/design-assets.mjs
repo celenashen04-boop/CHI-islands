@@ -124,7 +124,7 @@ export async function exportKit(kit){
 export async function importKit(file){
   if(file.size>fullCap*1.4)throw new Error('This kit is too large.');
   const raw=JSON.parse(await file.text());
-  if(raw?.version!==1 || !raw.theme || !raw.assets)throw new Error('Choose a CHI Island design kit.');
+  if(raw?.version!==1 || !raw.theme || !raw.assets)throw new Error('Choose a CHI Islands design kit.');
   const kit=blankKit();
   for(const [id,value] of Object.entries(raw.theme)){
     const field=themeFields[id];

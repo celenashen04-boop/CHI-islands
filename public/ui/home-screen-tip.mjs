@@ -49,7 +49,7 @@ export function createHomeScreenTip({ onDismiss, force = false } = {}) {
   const element = el('aside', { class: 'ui-tip ui-home-tip', 'aria-label': 'Play full screen', hidden: true },
     el('p', { class: 'ui-tip__eyebrow' }, icon('rotate'), 'Play full screen'),
     el('p', { class: 'ui-tip__body' },
-      'Tap Share ', shareGlyph(), ', then Add to Home Screen. Open CHI Island from your home screen and log in with I have an ID.'),
+      'Tap Share ', shareGlyph(), ', then Add to Home Screen. Open CHI Islands from your home screen and log in with I have an ID.'),
     gotIt);
 
   function hide() { element.hidden = true; }

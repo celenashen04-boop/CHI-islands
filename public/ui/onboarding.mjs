@@ -108,7 +108,7 @@ export function createOnboarding({
     screens.reveal = el('section', { class: 'ui-onboard__screen', 'aria-labelledby': 'ui-ob-reveal' },
       el('div', { class: 'ui-onboard__panel ui-onboard__panel--md' },
         el('p', { class: 'ui-eyebrow' }, 'Step 1 of 3 · Your ID'), rule(),
-        el('h1', { class: 'ui-onboard__title', id: 'ui-ob-reveal', tabindex: '-1' }, 'This is you on CHI Island'),
+        el('h1', { class: 'ui-onboard__title', id: 'ui-ob-reveal', tabindex: '-1' }, 'This is you on CHI Islands'),
         el('div', { class: 'ui-id-block' }, idText, copy),
         el('p', { class: 'ui-onboard__body' }, 'Save this ID. You’ll need it to log back in.'),
         el('p', { class: 'ui-onboard__lede', style: 'max-width:456px' }, 'It is your only public name: it shows on your seeds and comments. No real names.'),
@@ -253,7 +253,7 @@ export function createOnboarding({
 
     screens.home = el('section', { class: 'ui-onboard__screen' }, form);
     screens.home.onShow = () => {
-      eyebrow.textContent = path === 'judge' ? 'Welcome to CHI Island' : 'Step 3 of 3 · Welcome to CHI Island';
+      eyebrow.textContent = path === 'judge' ? 'Welcome to CHI Islands' : 'Step 3 of 3 · Welcome to CHI Islands';
       setExplainer(false);
     };
   }

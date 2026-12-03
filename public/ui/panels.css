@@ -228,6 +228,7 @@
   padding: var(--space-8) var(--space-12);
   border: var(--stroke-hairline) solid var(--color-border-default);
   background: var(--color-bg-surface);
+  color: var(--color-text-primary);
   white-space: nowrap;
 }
 .ui-world-legend__open { width: 24px; height: 4px; flex: none; background: var(--color-island-sustainability); }
