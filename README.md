@@ -39,7 +39,7 @@ Open [Island Studio](https://ted-island.vercel.app/studios) to inspect one islan
 
 ## Resident Workbench
 
-The Resident Workbench is a separate team preview for reviewing all three islands, bridge access, and sample plant growth. See the [workbench guide](https://github.com/celenashen04-boop/ted-island/blob/resident-workbench/docs/resident-workbench.md) and the [workbench branch](https://github.com/celenashen04-boop/ted-island/tree/resident-workbench).
+Open the [Resident Workbench preview](https://ted-island-production.up.railway.app/workbench) to review all three islands, bridge access, and sample plant growth. Use the team preview sign-in. See the [workbench guide](https://github.com/celenashen04-boop/ted-island/blob/resident-workbench/docs/resident-workbench.md) and the [workbench branch](https://github.com/celenashen04-boop/ted-island/tree/resident-workbench).
 
 ## Design references
 
