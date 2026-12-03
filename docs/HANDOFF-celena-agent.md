@@ -155,7 +155,11 @@ Run `npm run dev` and open `http://127.0.0.1:4173/?preview=mobile-game` at 932 �
 - **PR #2 (`ui/v2-look` into `main`)**: everything in it is already in `feat/v2-backend`. Cassius suggests closing it; Celena decides.
 - New copy to confirm with the team: "Return home", "Play full screen", "Tap Share, then Add to Home Screen. Open CHI Island from your home screen and log in with I have an ID.", "Reconnecting to the garden", "Back online", "Seeds from your own island are in Island plants.", "See your island’s plants".
 
-## Step 7 · Add an open source licence (needed for the submission form)
+## Step 7 · Open source licence (done: MIT is on main and feat/v2-backend)
+
+Cassius added the MIT `LICENSE` file below to both branches on Dec 3. Optionally set `"license": "MIT"` in `package.json`. Kept here for reference.
+
+### Original proposal
 
 The submission form asks for the repository's licence, and a repository with no licence is not open source. Neither `main` nor `feat/v2-backend` has one yet. Cassius proposes **MIT**: the simplest common licence, the same one three.js uses (the only third-party code, `public/island-kit/THREE-LICENSE.txt`), and it lets judges and others reuse the work. **Confirm with the whole team first**, since it covers everyone's code.
 
