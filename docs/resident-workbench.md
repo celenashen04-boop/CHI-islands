@@ -21,6 +21,8 @@ Open [the local workbench](http://127.0.0.1:4190/workbench). The server listens 
 
 ## Railway preview
 
-Use a separate Railway service with the `resident-workbench` branch as its source. Start it with `npm start` and mount a new volume at `/data`. Set `TED_HOSTED_WORKBENCH=1` and set `TED_WORKBENCH_PASSWORD` to a randomly generated secret of at least 32 characters in the service variables. Use `workbench` as the sign-in username. Share the password separately through the team's password manager. Generate a Railway domain and use `/api/health` as the health check path.
+Open the [hosted Resident Workbench](https://ted-island-production.up.railway.app/workbench).
 
-The preview uses the dedicated volume's `resident-workbench/garden.sqlite` and seeds fictional data on entry. The page and API require sign-in over HTTPS. Email delivery is disabled in workbench mode. Keep Serverless off for an always-ready preview on an active Railway plan.
+Use a separate Railway service with the `resident-workbench` branch as its source. Start it with `npm start`, mount a new volume at `/data`, and set `TED_HOSTED_WORKBENCH=1`. Generate a Railway domain and use `/api/health` as the health check path.
+
+Anyone with the preview URL can open the workbench and interact with its shared demo data. The preview uses the dedicated volume's `resident-workbench/garden.sqlite` and seeds fictional data on entry. Email delivery is disabled in workbench mode. Keep Serverless off for an always-ready preview on an active Railway plan.

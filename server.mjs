@@ -1,6 +1,6 @@
 import { createServer } from 'node:http';
 import { createEmailDelivery } from './email.mjs';
-import { workbenchPlayer, hasWorkbenchSession, enterWorkbench, hostedWorkbenchAccess } from './modeling-workbench.mjs';
+import { workbenchPlayer, hasWorkbenchSession, enterWorkbench } from './modeling-workbench.mjs';
 import { resetResidentExamples, seedResidentExamples } from './resident-fixtures.mjs';
 import { createAccounts } from './accounts.mjs';
 import { mkdirSync, readFileSync } from 'node:fs';
@@ -19,7 +19,6 @@ const railway = Boolean(process.env.RAILWAY_SERVICE_ID);
 const hostedWorkbench = !vercelPreview && railway && process.env.TED_HOSTED_WORKBENCH === '1';
 const localWorkbench = !vercelPreview && !railway && process.env.TED_MODELING_WORKBENCH === '1';
 const workbenchEnabled = localWorkbench || hostedWorkbench;
-const canOpenHostedWorkbench = hostedWorkbench ? hostedWorkbenchAccess(process.env.TED_WORKBENCH_PASSWORD) : null;
 const railwayVolume = process.env.RAILWAY_VOLUME_MOUNT_PATH || undefined;
 if (railway && !railwayVolume) throw new Error('Attach a persistent Railway volume before starting CHI Island.');
 const secureCookies = railway || process.env.TED_SECURE_COOKIE === '1';
@@ -100,8 +99,8 @@ const garden = createGarden(db, {
   workbenchLocked: () => workbenchLocked,
 });
 function isWorkbenchRequest(req) {
-  const allowed = hostedWorkbench ? canOpenHostedWorkbench(req) : localWorkbench &&
-    req.socket.remoteAddress === '127.0.0.1' && /^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host ?? '');
+  const allowed = hostedWorkbench || (localWorkbench && req.socket.remoteAddress === '127.0.0.1' &&
+    /^127\.0\.0\.1(?::\d+)?$/.test(req.headers.host ?? ''));
   return allowed &&
     new URL(req.url, 'http://localhost').searchParams.get('workbench') === '1';
 }
@@ -301,10 +300,6 @@ export async function handleRequest(req, res) {
     if(req.method==='GET' && path==='/api/health'){
       databaseHealth.get();
       return json(res,200,{ok:true,storage:railway?'railway-volume':vercelPreview&&!persistentDirectory?'temporary':'sqlite'});
-    }
-    if (hostedWorkbench && !canOpenHostedWorkbench(req)) {
-      res.setHeader('WWW-Authenticate', 'Basic realm="Resident Workbench", charset="UTF-8"');
-      return json(res,401,{error:'Sign in to the Resident Workbench.'});
     }
     if (hostedWorkbench && req.method==='GET' && path==='/') {
       res.writeHead(302, {Location:'/workbench', 'Cache-Control':'no-store'});

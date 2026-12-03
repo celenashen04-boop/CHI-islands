@@ -6,14 +6,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-test('hosted workbench protects pages and APIs and seeds its own garden', {timeout:15_000}, async t => {
+test('hosted workbench opens directly and seeds its own garden', {timeout:15_000}, async t => {
   const volume = await mkdtemp(join(tmpdir(), 'chi-workbench-test-'));
-  const password = 'railway-test-password-only'.repeat(2);
   const origin = 'https://workbench-test.up.railway.app';
   const server = spawn(process.execPath, ['server.mjs'], {
     env: {...process.env, VERCEL:'0', PORT:'0', HOST:'127.0.0.1', RAILWAY_SERVICE_ID:'workbench-test',
-      RAILWAY_VOLUME_MOUNT_PATH:volume, TED_ORIGIN:origin, TED_HOSTED_WORKBENCH:'1',
-      TED_WORKBENCH_PASSWORD:password},
+      RAILWAY_VOLUME_MOUNT_PATH:volume, TED_ORIGIN:origin, TED_HOSTED_WORKBENCH:'1'},
     stdio:['ignore','pipe','pipe'],
   });
   t.after(async () => {
@@ -33,23 +31,25 @@ test('hosted workbench protects pages and APIs and seeds its own garden', {timeo
       if (address) resolve(address[0]);
     });
   });
-  const authorization = 'Basic ' + Buffer.from('workbench:' + password).toString('base64');
   const route = path => base + path + '?workbench=1';
   const postHeaders = {Origin:origin, 'X-TED-Island':'garden', 'Content-Type':'application/json'};
   assert.equal((await fetch(base + '/api/health')).status, 200);
-  assert.equal((await fetch(base + '/workbench')).status, 401);
-  assert.equal((await fetch(route('/api/workbench/enter'), {method:'POST', headers:postHeaders})).status, 401);
-  assert.equal((await fetch(base + '/workbench', {headers:{authorization}})).status, 200);
+  const page = await fetch(base + '/workbench');
+  assert.equal(page.status, 200);
+  assert.equal(page.headers.has('WWW-Authenticate'), false);
+  assert.equal((await fetch(route('/api/garden'))).status, 403);
+  assert.equal((await fetch(route('/api/workbench/enter'), {
+    method:'POST', headers:{...postHeaders, Origin:'https://another-site.test'}, body:'{}',
+  })).status, 403);
 
   const entry = await fetch(route('/api/workbench/enter'), {
-    method:'POST', headers:{...postHeaders, authorization}, body:'{}',
+    method:'POST', headers:postHeaders, body:'{}',
   });
   assert.equal(entry.status, 200);
   const session = entry.headers.get('Set-Cookie');
   assert.match(session, /; HttpOnly; SameSite=Strict; Secure/);
   const cookie = session.split(';')[0];
-  assert.equal((await fetch(route('/api/garden'), {headers:{cookie}})).status, 401);
-  const {plants} = await (await fetch(route('/api/garden'), {headers:{authorization, cookie}})).json();
+  const {plants} = await (await fetch(route('/api/garden'), {headers:{cookie}})).json();
   assert.equal(plants.length, 24);
   assert.ok(plants.every(plant => plant.island !== plant.originalIsland));
   assert.ok((await stat(join(volume, 'resident-workbench', 'garden.sqlite'))).isFile());
