@@ -1,0 +1,90 @@
+CHI ISLANDS
+Submission walkthrough transcript
+
+Duration: 3:04. The video is silent.
+Live game: https://mellow-solace-production.up.railway.app/
+
+00:00–00:11  Start with a question
+
+On screen: A glass overlay sits above the account landing page. It reads: “Starting
+  a conversation at CHI can be hard. Especially if it’s your first time. Plant a
+  research question, find people interested in it, and keep the conversation going.”
+
+00:00  An interactive research garden for CHI attendees, especially first-timers.
+
+00:11–00:31  Create an account
+
+On screen: The player opens sign-up, saves a generated ID, sets a password, and
+  chooses Health & Wellbeing.
+
+00:11  Choose “I’m new here.” Save the player ID the game creates for you.
+00:18  Set a password. You can leave the optional email field blank.
+00:24  Choose the home island closest to your research interests, then enter the
+       game.
+
+00:31–01:08  Enter the garden
+
+On screen: The player enters the five-resident demo garden. The built-in Water and
+  nourish tutorial lays out the four growth stages. Island plants then shows
+  existing examples.
+
+00:31  You’re the fifth resident. Start with the built-in tour of your island.
+00:46  Growth stages   ·   Seed  →  Sprout  →  Young plant  →  Mature plant
+00:57  Open Island plants to see the seeds, sprouts, young plants, and dormant
+       plants already here.
+
+01:08–01:35  Explore the map
+
+On screen: From World View, the player rotates the three-island map and opens the
+  Island Access dashboard.
+
+01:08  Open World View to see all three islands and the ideas planted on each.
+01:14  Drag to rotate the map. Each island shows its plant count and your access.
+01:24  Open Island Access to see which bridges are open and how long visits last.
+
+01:35–01:58  Plant an idea
+
+On screen: The player throws an acorn and plants “A calmer way to find a CHI
+  session.”
+
+01:35  Face open grass. Select + to ready an acorn, then click the scene to throw.
+01:45  Give your idea a title, a short description, and an open question. A PDF is
+       optional.
+01:52  Open Island plants to browse seeds, sprouts, young plants, and dormant
+       plants.
+
+01:58–02:14  Adopt a seed
+
+On screen: In the Seed Catalog, the player filters to Games & Play and adopts
+  “Building a marble run together.” They throw and plant it on their home island.
+
+01:58  Open Menu, then Seed Catalog. Filter by the island you want to explore.
+02:03  Choose Adopt seed. Throw the acorn onto your home island and confirm the
+       planting.
+02:12  Planting an adopted seed opens 48 hours of access to its original island.
+
+02:14–02:29  Grow the idea
+
+On screen: The player opens the adopted plant, waters it, and asks whether a visible
+  marker could show where someone can join the track without interrupting.
+
+02:14  Open the adopted plant. Its discussion is shared across both islands.
+02:20  Water with a like. Then write a comment to nourish the plant.
+
+02:29–02:54  Visit another island
+
+On screen: Island Access now shows a visit available to Games & Play. The player
+  walks across the bridge and opens “Many ways to take a turn.”
+
+02:29  From Island Access, select Visit island to face the bridge entrance.
+02:39  Walk forward across the bridge. Your island label changes when you arrive.
+02:45  Open the destination’s Island plants list. You can read and respond to other
+       ideas here.
+
+02:54–03:04  Return home
+
+On screen: The player returns to Health & Wellbeing and reopens World View.
+
+02:54  Select Return home to go back to your island. Revisit ideas to continue the
+       conversation.
+03:00  CHI Islands · A shared research garden for CHI attendees.
